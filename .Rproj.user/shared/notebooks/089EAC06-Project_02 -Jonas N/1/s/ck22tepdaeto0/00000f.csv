@@ -1,0 +1,8 @@
+"0","# Use the already-bound long tibble from Part 3"
+"0","most_common <- survey_long %>%"
+"0","  group_by(QuestionID, respondent) %>%"
+"0","  filter(count_of_response == max(count_of_response)) %>%"
+"0","  select(QuestionID, respondent, type_of_response, count_of_response) %>%"
+"0","  arrange(as.numeric(QuestionID))"
+"0",""
+"0","most_common"

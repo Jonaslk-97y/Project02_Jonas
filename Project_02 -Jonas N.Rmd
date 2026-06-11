@@ -1,0 +1,132 @@
+---
+title: "Project 2 - Likert Survey Analysis"
+author: "Jonas Nghidengwa"
+date: "2026-06-05"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Introduction
+
+This project analyses a Likert-scale survey conducted on students and professors.
+The data is stored in a SQLite database and loaded directly into R.
+
+## Part 1: Loading the Data
+
+```{r libraries, message=FALSE, warning=FALSE}
+library(DBI)
+library(RSQLite)
+library(tidyverse)
+```
+
+```{r load-data}
+# Connect to the database
+con <- dbConnect(SQLite(), dbname = "likert_survey.db")
+
+# Check available tables
+dbListTables(con)
+
+# Extract into tibbles
+students   <- dbGetQuery(con, "SELECT * FROM STUDENTS")   %>% as_tibble()
+professors <- dbGetQuery(con, "SELECT * FROM PROFESSORS") %>% as_tibble()
+
+# Close connection
+dbDisconnect(con)
+```
+
+```{r clean-data}
+# Convert count columns from character to numeric
+students <- students %>%
+  mutate(
+    TotallyDisagree = as.numeric(TotallyDisagree),
+    Disagree        = as.numeric(Disagree),
+    Agree           = as.numeric(Agree),
+    TotallyAgree    = as.numeric(TotallyAgree)
+  )
+
+professors <- professors %>%
+  mutate(
+    TotallyDisagree = as.numeric(TotallyDisagree),
+    Disagree        = as.numeric(Disagree),
+    Agree           = as.numeric(Agree),
+    TotallyAgree    = as.numeric(TotallyAgree)
+  )
+
+# Verify the fix
+glimpse(students)
+glimpse(professors)
+```
+
+```{r part2}
+# Total number of answers from students
+total_students <- students %>%
+  summarise(total = sum(TotallyDisagree + Disagree + Agree + TotallyAgree))
+
+total_students
+
+# Total number of answers from professors
+total_professors <- professors %>%
+  summarise(total = sum(TotallyDisagree + Disagree + Agree + TotallyAgree))
+
+total_professors
+
+# Does each question have the same number of answers?
+students %>%
+  mutate(question_total = TotallyDisagree + Disagree + Agree + TotallyAgree) %>%
+  select(QuestionID, question_total)
+
+professors %>%
+  mutate(question_total = TotallyDisagree + Disagree + Agree + TotallyAgree) %>%
+  select(QuestionID, question_total)
+```
+
+```{r part3}
+# Reshape students to long format
+students_long <- students %>%
+  mutate(respondent = "student") %>%
+  pivot_longer(
+    cols      = c(TotallyDisagree, Disagree, Agree, TotallyAgree),
+    names_to  = "type_of_response",
+    values_to = "count_of_response"
+  )
+
+# Reshape professors to long format
+professors_long <- professors %>%
+  mutate(respondent = "professor") %>%
+  pivot_longer(
+    cols      = c(TotallyDisagree, Disagree, Agree, TotallyAgree),
+    names_to  = "type_of_response",
+    values_to = "count_of_response"
+  )
+
+# Bind the two together
+survey_long <- bind_rows(students_long, professors_long)
+
+# Plot side-by-side bar charts faceted by question
+ggplot(survey_long, aes(x = type_of_response, y = count_of_response, fill = respondent)) +
+  geom_col(position = "dodge") +
+  facet_wrap(~ QuestionID) +
+  labs(
+    title    = "My side-by-side facet chart",
+    subtitle = "Using facet to show each question",
+    x        = "type_of_response",
+    y        = "count_of_response",
+    fill     = "respondant"
+  ) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 6))
+```
+
+
+```{r part4}
+# Use the already-bound long tibble from Part 3
+most_common <- survey_long %>%
+  group_by(QuestionID, respondent) %>%
+  filter(count_of_response == max(count_of_response)) %>%
+  select(QuestionID, respondent, type_of_response, count_of_response) %>%
+  arrange(as.numeric(QuestionID))
+
+most_common
+```
